@@ -6,6 +6,7 @@ import { usePermissions } from '../lib/permissions'
 import { useToast } from '../lib/toast'
 import PageHeader from '../components/PageHeader'
 import CollectionTag from '../components/CollectionTag'
+import CodeEditor from '../components/CodeEditor'
 
 // ── Status badge ──────────────────────────────────────────────────────────────
 
@@ -204,15 +205,15 @@ function TransformFormModal({
               SQL {!isEdit && <span className="text-j-red">*</span>}
               {!canEditSql && <span className="ml-2 text-j-amber opacity-70">(locked)</span>}
             </label>
-            <textarea
-              value={form.sql}
-              onChange={(e) => setForm((f) => ({ ...f, sql: e.target.value }))}
-              disabled={!canEditSql}
-              rows={8}
-              className="w-full bg-j-surface2 border border-j-border rounded px-3 py-2 font-mono text-xs text-j-bright placeholder:text-j-dim focus:outline-none focus:border-j-accent resize-y disabled:opacity-50 disabled:cursor-not-allowed"
-              placeholder="CREATE TABLE silver.customers AS SELECT ..."
-              style={{ minHeight: '200px' }}
-            />
+            <div className={`rounded border overflow-hidden ${!canEditSql ? 'opacity-50 pointer-events-none' : 'border-j-border'}`} style={{ minHeight: '200px' }}>
+              <CodeEditor
+                value={form.sql}
+                onChange={(v) => setForm((f) => ({ ...f, sql: v }))}
+                language="sql"
+                readOnly={!canEditSql}
+                className="bg-j-surface2"
+              />
+            </div>
           </div>
 
           {/* Tags */}
@@ -348,14 +349,12 @@ function TransformCard({ transform, canApprove, canWrite, canAdmin }: { transfor
                 <span className="w-1.5 h-1.5 rounded-full bg-j-amber opacity-70" />
                 <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-j-dim">sql</span>
               </div>
-              <pre className="flex bg-j-surface overflow-x-auto">
-                <span className="select-none text-right font-mono text-[12px] leading-relaxed text-j-border shrink-0 px-3 py-3 border-r border-j-border/30 whitespace-pre">
-                  {(transform.transform_sql || '— no sql —').split('\n').map((_, i) => i + 1).join('\n')}
-                </span>
-                <code className="font-mono text-[12px] leading-relaxed text-j-text whitespace-pre pl-4 py-3 flex-1">
-                  {transform.transform_sql || '— no sql —'}
-                </code>
-              </pre>
+              <CodeEditor
+                value={transform.transform_sql || ''}
+                language="sql"
+                readOnly
+                className="bg-j-surface"
+              />
             </div>
           )}
 

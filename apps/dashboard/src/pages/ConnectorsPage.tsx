@@ -449,6 +449,7 @@ function CreateModal({ onClose }: { onClose: () => void }) {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!form.name.trim()) { setError('Name is required'); return }
+    if (!form.entity_id) { setError('Destination table is required'); return }
     setError(null)
     const { cron_schedule, ...rest } = form
     // Strip empty OAuth config
@@ -469,12 +470,13 @@ function CreateModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-lg bg-j-surface border border-j-border rounded-lg overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-j-border">
+      <div className="w-full max-w-lg bg-j-surface border border-j-border rounded-lg flex flex-col max-h-[90vh]">
+        <div className="shrink-0 flex items-center justify-between px-4 py-3 border-b border-j-border">
           <span className="font-mono text-xs font-semibold text-j-bright">New Connector</span>
           <button onClick={onClose} className="font-mono text-[10px] text-j-dim hover:text-j-accent">✕</button>
         </div>
-        <form onSubmit={handleSubmit} className="px-4 py-4 space-y-4">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
+        <div className="overflow-y-auto flex-1 px-4 py-4 space-y-4">
           {/* Connector type */}
           <div>
             <label className="font-mono text-[10px] tracking-[0.1em] uppercase text-j-dim block mb-2">Type</label>
@@ -559,18 +561,17 @@ function CreateModal({ onClose }: { onClose: () => void }) {
 
           {/* Catalogue entity link */}
           <div>
-            <label className="font-mono text-[10px] tracking-[0.1em] uppercase text-j-dim block mb-1">Linked Entity</label>
+            <label className="font-mono text-[10px] tracking-[0.1em] uppercase text-j-dim block mb-1">Destination Table <span className="text-j-red">*</span></label>
             <select
               value={form.entity_id ?? ''}
               onChange={(e) => setForm((f) => ({ ...f, entity_id: e.target.value || undefined }))}
               className="w-full bg-j-surface2 border border-j-border rounded px-3 py-1.5 font-mono text-xs text-j-bright focus:outline-none focus:border-j-accent"
             >
-              <option value="">— none —</option>
-              {(entities ?? []).map((e) => (
-                <option key={e.id} value={e.id}>{e.name} ({e.layer})</option>
+              <option value="" disabled>— select a bronze table —</option>
+              {(entities ?? []).filter((e) => e.layer === 'bronze').map((e) => (
+                <option key={e.id} value={e.id}>{e.name}</option>
               ))}
             </select>
-            <p className="font-mono text-[10px] text-j-dim mt-1">Data lands in the linked entity's bronze table.</p>
           </div>
 
           {/* Cron schedule — api_pull only */}
@@ -597,8 +598,9 @@ function CreateModal({ onClose }: { onClose: () => void }) {
           {error && (
             <div className="font-mono text-[11px] text-j-red bg-j-red-dim border border-j-red rounded px-3 py-2">{error}</div>
           )}
+        </div>
 
-          <div className="flex gap-2 justify-end pt-1">
+        <div className="shrink-0 flex gap-2 justify-end px-4 py-3 border-t border-j-border">
             <button type="button" onClick={onClose} className="font-mono text-[10px] tracking-[0.1em] uppercase text-j-dim border border-j-border px-3 py-1.5 rounded hover:border-j-border-b transition-colors">
               Cancel
             </button>
@@ -655,6 +657,7 @@ function EditConnectorModal({ connector, onClose }: { connector: Integration; on
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!form.entity_id) { setError('Destination table is required'); return }
     const authCfg = oauthConfig.grant_type && oauthConfig.grant_type !== 'none'
       ? Object.fromEntries(Object.entries(oauthConfig).filter(([, v]) => v !== '' && v != null))
       : {}
@@ -663,12 +666,13 @@ function EditConnectorModal({ connector, onClose }: { connector: Integration; on
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-lg bg-j-surface border border-j-border rounded-lg overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-j-border">
+      <div className="w-full max-w-lg bg-j-surface border border-j-border rounded-lg flex flex-col max-h-[90vh]">
+        <div className="shrink-0 flex items-center justify-between px-4 py-3 border-b border-j-border">
           <span className="font-mono text-xs font-semibold text-j-bright">Edit Connector</span>
           <button onClick={onClose} className="font-mono text-[10px] text-j-dim hover:text-j-accent">✕</button>
         </div>
-        <form onSubmit={handleSubmit} className="px-4 py-4 space-y-4">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
+        <div className="overflow-y-auto flex-1 px-4 py-4 space-y-4">
           {/* Type — read-only */}
           <div>
             <label className="font-mono text-[10px] tracking-[0.1em] uppercase text-j-dim block mb-1">Type</label>
@@ -724,18 +728,17 @@ function EditConnectorModal({ connector, onClose }: { connector: Integration; on
 
           {/* Catalogue entity link */}
           <div>
-            <label className="font-mono text-[10px] tracking-[0.1em] uppercase text-j-dim block mb-1">Linked Entity</label>
+            <label className="font-mono text-[10px] tracking-[0.1em] uppercase text-j-dim block mb-1">Destination Table <span className="text-j-red">*</span></label>
             <select
               value={form.entity_id ?? ''}
               onChange={(e) => setForm((f) => ({ ...f, entity_id: e.target.value || null }))}
               className="w-full bg-j-surface2 border border-j-border rounded px-3 py-1.5 font-mono text-xs text-j-bright focus:outline-none focus:border-j-accent"
             >
-              <option value="">— none —</option>
-              {(entities ?? []).map((e) => (
-                <option key={e.id} value={e.id}>{e.name} ({e.layer})</option>
+              <option value="" disabled>— select a bronze table —</option>
+              {(entities ?? []).filter((e) => e.layer === 'bronze').map((e) => (
+                <option key={e.id} value={e.id}>{e.name}</option>
               ))}
             </select>
-            <p className="font-mono text-[10px] text-j-dim mt-1">Data lands in the linked entity's bronze table.</p>
           </div>
 
           {/* API Pull config */}
@@ -787,8 +790,9 @@ function EditConnectorModal({ connector, onClose }: { connector: Integration; on
           {error && (
             <div className="font-mono text-[11px] text-j-red bg-j-red-dim border border-j-red rounded px-3 py-2">{error}</div>
           )}
+        </div>
 
-          <div className="flex gap-2 justify-end pt-1">
+        <div className="shrink-0 flex gap-2 justify-end px-4 py-3 border-t border-j-border">
             <button type="button" onClick={onClose} className="font-mono text-[10px] tracking-[0.1em] uppercase text-j-dim border border-j-border px-3 py-1.5 rounded hover:border-j-border-b transition-colors">
               Cancel
             </button>

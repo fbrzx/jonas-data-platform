@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
 import * as Plot from '@observablehq/plot'
 import * as Inputs from '@observablehq/inputs'
 import { api, type Dashboard, type DashboardDetail } from '../lib/api'
 import { useToast } from '../lib/toast'
+import CodeEditor from '../components/CodeEditor'
 
 type PanelMode = 'edit' | 'preview'
 type Selection = { kind: 'dashboard'; slug: string } | { kind: 'config' }
@@ -406,7 +407,6 @@ function DashboardList({
 // ── Config editor ─────────────────────────────────────────────────────────────
 
 function ConfigEditor({ onSave, saving }: { onSave: (c: string) => void; saving: boolean }) {
-  const gutterRef = useRef<HTMLDivElement>(null)
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard-config'],
     queryFn: api.dashboards.getConfig,
@@ -422,13 +422,6 @@ function ConfigEditor({ onSave, saving }: { onSave: (c: string) => void; saving:
   }, [data?.content])
 
   function handleSave() { onSave(content); setDirty(false) }
-
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); if (dirty) handleSave() }
-    },
-    [dirty, content], // eslint-disable-line react-hooks/exhaustive-deps
-  )
 
   if (isLoading) return (
     <div className="flex-1 flex items-center justify-center">
@@ -459,27 +452,13 @@ function ConfigEditor({ onSave, saving }: { onSave: (c: string) => void; saving:
           Edit <code className="text-j-text">_API</code> to change the endpoint — all dashboards inherit it. Not stored in .md files. ⌘S to save.
         </span>
       </div>
-      <div className="flex flex-1 overflow-hidden">
-        <div
-          ref={gutterRef}
-          aria-hidden="true"
-          className="select-none text-right font-mono text-[12px] leading-relaxed text-j-border/50 bg-j-bg border-r border-j-border/30 overflow-hidden shrink-0 px-3 py-4"
-        >
-          {content.split('\n').map((_, i) => (
-            <div key={i}>{i + 1}</div>
-          ))}
-        </div>
-        <textarea
-          value={content}
-          onChange={(e) => { setContent(e.target.value); setDirty(e.target.value !== data?.content) }}
-          onKeyDown={handleKeyDown}
-          onScroll={(e) => { if (gutterRef.current) gutterRef.current.scrollTop = e.currentTarget.scrollTop }}
-          spellCheck={false}
-          className="flex-1 resize-none bg-j-bg text-j-text font-mono text-[12px] leading-relaxed
-            pl-4 pr-4 py-4 border-0 outline-none focus:outline-none selection:bg-j-accent-dim"
-          style={{ tabSize: 2 }}
-        />
-      </div>
+      <CodeEditor
+        value={content}
+        onChange={(v) => { setContent(v); setDirty(v !== data?.content) }}
+        onSave={() => { if (dirty) handleSave() }}
+        language="javascript"
+        className="flex-1 bg-j-bg overflow-hidden"
+      />
     </div>
   )
 }
@@ -498,7 +477,6 @@ function EditorPanel({
   onDelete: () => void
 }) {
   const { confirm } = useToast()
-  const gutterRef = useRef<HTMLDivElement>(null)
   const [content, setContent] = useState(detail.content)
   const [dirty, setDirty] = useState(false)
   const [mode, setMode] = useState<PanelMode>('preview')
@@ -517,16 +495,6 @@ function EditorPanel({
     onSave(content)
     setDirty(false)
   }
-
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-        e.preventDefault()
-        if (dirty) handleSave()
-      }
-    },
-    [dirty, content], // eslint-disable-line react-hooks/exhaustive-deps
-  )
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden min-w-0">
@@ -603,27 +571,13 @@ function EditorPanel({
 
       {/* Content */}
       {mode === 'edit' ? (
-        <div className="flex flex-1 overflow-hidden">
-          <div
-            ref={gutterRef}
-            aria-hidden="true"
-            className="select-none text-right font-mono text-[12px] leading-relaxed text-j-border/50 bg-j-bg border-r border-j-border/30 overflow-hidden shrink-0 px-3 py-4"
-          >
-            {content.split('\n').map((_, i) => (
-              <div key={i}>{i + 1}</div>
-            ))}
-          </div>
-          <textarea
-            value={content}
-            onChange={(e) => handleChange(e.target.value)}
-            onKeyDown={handleKeyDown}
-            onScroll={(e) => { if (gutterRef.current) gutterRef.current.scrollTop = e.currentTarget.scrollTop }}
-            spellCheck={false}
-            className="flex-1 resize-none bg-j-bg text-j-text font-mono text-[12px] leading-relaxed
-              pl-4 pr-4 py-4 border-0 outline-none focus:outline-none selection:bg-j-accent-dim"
-            style={{ tabSize: 2 }}
-          />
-        </div>
+        <CodeEditor
+          value={content}
+          onChange={handleChange}
+          onSave={() => { if (dirty) handleSave() }}
+          language="markdown"
+          className="flex-1 bg-j-bg overflow-hidden"
+        />
       ) : (
         <MarkdownPreview content={content} />
       )}

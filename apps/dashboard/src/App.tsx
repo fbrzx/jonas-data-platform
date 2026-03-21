@@ -127,7 +127,6 @@ function Layout({ children }: { children: React.ReactNode }) {
     navigate('/superuser', { replace: true })
   }
 
-  const displayEmail = currentUser?.email ?? ''
   const tenantId = activeTenantId ?? currentUser?.tenant_id ?? (isSU ? 'platform' : '…')
   const tenantName = currentUser?.tenant_name ?? tenantId
   const pageTitle = location.pathname === '/superuser'
@@ -248,16 +247,13 @@ function Layout({ children }: { children: React.ReactNode }) {
 
           {/* User info */}
           <div className="flex items-center gap-2.5 shrink-0 font-mono text-[10px]">
-            {displayEmail && (
-              <span className="text-j-dim hidden lg:block truncate max-w-[180px]">{displayEmail}</span>
-            )}
             {isSU && activeTenantId && (
               <button
                 onClick={exitTenant}
                 className="hidden lg:flex items-center gap-1.5 text-j-dim hover:text-j-red transition-colors"
                 title="Exit tenant scope"
               >
-                <span>{activeTenantId}</span>
+                <span>{tenantName}</span>
                 <span>✕</span>
               </button>
             )}

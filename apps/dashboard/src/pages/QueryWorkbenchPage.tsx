@@ -1,7 +1,8 @@
-import { useState, useRef, useCallback } from 'react'
+import { useState, useCallback } from 'react' // useCallback kept for runQuery
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { getToken, getActiveTenantId } from '../lib/api'
 import DataChart from '../components/DataChart'
+import CodeEditor from '../components/CodeEditor'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -34,15 +35,6 @@ function LayerBadge({ layer }: { layer: string }) {
     </span>
   )
 }
-
-// ── Example queries ───────────────────────────────────────────────────────────
-
-const EXAMPLES = [
-  { label: 'List tables',         sql: "SELECT table_schema, table_name FROM information_schema.tables WHERE table_schema NOT IN ('information_schema', 'pg_catalog') ORDER BY 1, 2" },
-  { label: 'Browse bronze',       sql: 'SELECT * FROM bronze.orders LIMIT 20' },
-  { label: 'Browse silver',       sql: 'SELECT * FROM silver.orders_cleaned LIMIT 20' },
-  { label: 'Count by layer',      sql: "SELECT table_schema AS layer, COUNT(*) AS tables FROM information_schema.tables GROUP BY 1 ORDER BY 1" },
-]
 
 // ── Result table ──────────────────────────────────────────────────────────────
 
@@ -117,8 +109,6 @@ export default function QueryWorkbenchPage() {
   const [sql, setSql] = useState('SELECT * FROM gold.metrics LIMIT 20')
   const [result, setResult] = useState<QueryResult | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const gutterRef = useRef<HTMLDivElement>(null)
 
   const { data: tables = [] } = useQuery<TableInfo[]>({
     queryKey: ['query-tables'],
@@ -172,29 +162,9 @@ export default function QueryWorkbenchPage() {
     mutation.mutate(trimmed)
   }, [sql, mutation])
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-      e.preventDefault()
-      runQuery()
-    }
-    // Tab → insert 2 spaces
-    if (e.key === 'Tab') {
-      e.preventDefault()
-      const el = e.currentTarget
-      const start = el.selectionStart
-      const end = el.selectionEnd
-      const newVal = sql.slice(0, start) + '  ' + sql.slice(end)
-      setSql(newVal)
-      requestAnimationFrame(() => {
-        el.selectionStart = el.selectionEnd = start + 2
-      })
-    }
-  }
-
   const insertTable = (schema: string, table: string) => {
     const insert = `${schema}.${table}`
     setSql(prev => prev ? `${prev}\n-- ${insert}` : `SELECT * FROM ${insert} LIMIT 20`)
-    textareaRef.current?.focus()
   }
 
   // Group tables by layer
@@ -223,10 +193,10 @@ export default function QueryWorkbenchPage() {
                 </div>
                 {layerTables.map(t => (
                   <button
-                    key={`${t.schema}.${t.table}`}
-                    onClick={() => insertTable(t.schema, t.table)}
+                    key={`${t.layer}.${t.table}`}
+                    onClick={() => insertTable(t.layer, t.table)}
                     className="w-full text-left px-4 py-1 font-mono text-[10px] text-j-dim hover:text-j-text hover:bg-j-surface2 transition-colors truncate"
-                    title={`${t.schema}.${t.table}`}
+                    title={`${t.layer}.${t.table}`}
                   >
                     {t.table}
                   </button>
@@ -239,20 +209,6 @@ export default function QueryWorkbenchPage() {
           )}
         </div>
 
-        {/* Examples */}
-        <div className="border-t border-j-border shrink-0">
-          <div className="px-4 py-2 font-mono text-[10px] text-j-dim tracking-[0.16em] uppercase">Examples</div>
-          {EXAMPLES.map(ex => (
-            <button
-              key={ex.label}
-              onClick={() => setSql(ex.sql)}
-              className="w-full text-left px-4 py-1.5 font-mono text-[10px] text-j-dim hover:text-j-accent hover:bg-j-accent-dim transition-colors truncate"
-              title={ex.sql}
-            >
-              {ex.label}
-            </button>
-          ))}
-        </div>
       </aside>
 
       {/* ── Main area ────────────────────────────────────────────────────── */}
@@ -276,27 +232,13 @@ export default function QueryWorkbenchPage() {
               ) : '▶ Run'}
             </button>
           </div>
-          <div className="flex">
-            <div
-              ref={gutterRef}
-              aria-hidden="true"
-              className="select-none text-right font-mono text-[12px] leading-relaxed text-j-border/50 border-r border-j-border/30 overflow-hidden shrink-0 px-3 py-3 h-36 bg-transparent"
-            >
-              {sql.split('\n').map((_, i) => (
-                <div key={i}>{i + 1}</div>
-              ))}
-            </div>
-            <textarea
-              ref={textareaRef}
-              value={sql}
-              onChange={e => setSql(e.target.value)}
-              onKeyDown={handleKeyDown}
-              onScroll={(e) => { if (gutterRef.current) gutterRef.current.scrollTop = e.currentTarget.scrollTop }}
-              spellCheck={false}
-              className="flex-1 h-36 pl-4 pr-4 py-3 font-mono text-[12px] text-j-text bg-transparent resize-none outline-none placeholder-j-border"
-              placeholder="SELECT * FROM silver.orders_cleaned LIMIT 20"
-            />
-          </div>
+          <CodeEditor
+            value={sql}
+            onChange={setSql}
+            language="sql"
+            onRun={runQuery}
+            className="h-36 overflow-hidden bg-j-bg"
+          />
         </div>
 
         {/* Results */}

@@ -107,7 +107,7 @@ function TableVisualise({ text }: { text: string }) {
         <DataChart columns={parsed.columns} rows={parsed.rows} />
       ) : (
         <div className="overflow-x-auto rounded border border-j-border">
-          <table className="w-full text-[12px]">
+          <table className="min-w-full text-[12px]">
             <thead>
               <tr className="border-b border-j-border bg-j-surface2">
                 {parsed.columns.map((col) => (
@@ -124,8 +124,8 @@ function TableVisualise({ text }: { text: string }) {
               {parsed.rows.map((row, i) => (
                 <tr key={i} className="border-b border-j-border hover:bg-j-surface2 transition-colors">
                   {parsed.columns.map((col) => (
-                    <td key={col} className="px-3 py-1.5 font-mono text-j-text whitespace-nowrap max-w-[200px] truncate" title={String(row[col])}>
-                      {String(row[col])}
+                    <td key={col} className="px-3 py-1.5 font-mono text-j-text whitespace-nowrap">
+                      {formatInline(String(row[col] ?? ''))}
                     </td>
                   ))}
                 </tr>
@@ -257,17 +257,37 @@ function InlineText({ text }: { text: string }) {
     <>
       {text.split('\n').map((line, i) => {
         if (!line.trim()) return <div key={i} className="h-2" />
+        if (line.startsWith('#### '))
+          return <p key={i} className="font-medium text-j-bright mt-2 mb-0.5 text-[13px]">{formatInline(line.slice(5))}</p>
         if (line.startsWith('### '))
-          return <p key={i} className="font-semibold text-j-bright mt-3 mb-1">{line.slice(4)}</p>
+          return <p key={i} className="font-semibold text-j-bright mt-3 mb-1">{formatInline(line.slice(4))}</p>
         if (line.startsWith('## '))
-          return <p key={i} className="font-semibold text-j-bright mt-4 mb-1">{line.slice(3)}</p>
+          return <p key={i} className="font-semibold text-j-bright text-[15px] mt-4 mb-1">{formatInline(line.slice(3))}</p>
+        if (line.startsWith('# '))
+          return <p key={i} className="font-bold text-j-bright text-base mt-4 mb-1">{formatInline(line.slice(2))}</p>
         if (line.startsWith('- ') || line.startsWith('* '))
           return (
             <div key={i} className="flex gap-2 ml-2 text-j-text">
-              <span className="text-j-dim mt-0.5">·</span>
+              <span className="text-j-dim mt-0.5 shrink-0">·</span>
               <span>{formatInline(line.slice(2))}</span>
             </div>
           )
+        const numMatch = /^(\d+)\. (.*)/.exec(line)
+        if (numMatch)
+          return (
+            <div key={i} className="flex gap-2 ml-2 text-j-text">
+              <span className="text-j-dim shrink-0">{numMatch[1]}.</span>
+              <span>{formatInline(numMatch[2])}</span>
+            </div>
+          )
+        if (line.startsWith('> '))
+          return (
+            <div key={i} className="border-l-2 border-j-accent pl-3 my-1 text-j-dim italic">
+              {formatInline(line.slice(2))}
+            </div>
+          )
+        if (/^[-*_]{3,}$/.test(line.trim()))
+          return <hr key={i} className="my-3 border-j-border" />
         return <p key={i} className="leading-relaxed text-j-text">{formatInline(line)}</p>
       })}
     </>
@@ -276,17 +296,29 @@ function InlineText({ text }: { text: string }) {
 
 function formatInline(text: string): React.ReactNode {
   const parts: React.ReactNode[] = []
-  const re = /(\*\*(.+?)\*\*|`([^`]+)`)/g
+  // Order matters: ** before *, links before plain text
+  const re = /(\*\*(.+?)\*\*|\*([^*]+)\*|_([^_]+)_|`([^`]+)`|\[([^\]]+)\]\(([^)]+)\))/g
   let last = 0, m: RegExpExecArray | null
   while ((m = re.exec(text)) !== null) {
     if (m.index > last) parts.push(text.slice(last, m.index))
     if (m[0].startsWith('**'))
       parts.push(<strong key={m.index} className="text-j-bright font-semibold">{m[2]}</strong>)
-    else
+    else if (m[0].startsWith('*'))
+      parts.push(<em key={m.index} className="italic text-j-text">{m[3]}</em>)
+    else if (m[0].startsWith('_'))
+      parts.push(<em key={m.index} className="italic text-j-text">{m[4]}</em>)
+    else if (m[0].startsWith('`'))
       parts.push(
         <code key={m.index} className="bg-j-surface2 text-j-accent px-1.5 py-0.5 rounded text-[11px] font-mono border border-j-border">
-          {m[3]}
+          {m[5]}
         </code>
+      )
+    else if (m[0].startsWith('['))
+      parts.push(
+        <a key={m.index} href={m[7]} target="_blank" rel="noopener noreferrer"
+          className="text-j-accent underline underline-offset-2 hover:text-j-bright transition-colors">
+          {m[6]}
+        </a>
       )
     last = m.index + m[0].length
   }
