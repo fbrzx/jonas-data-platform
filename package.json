@@ -11,7 +11,7 @@
     "test:e2e:ui": "playwright test --ui"
   },
   "engines": {
-    "node": ">=20",
+    "node": ">=24",
     "pnpm": ">=9"
   },
   "devDependencies": {
